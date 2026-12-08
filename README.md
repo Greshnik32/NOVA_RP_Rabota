@@ -1,8 +1,9 @@
-
 # 🛡️ NOVA RP — Лаунчер и решатель капчи
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/Full/logo2.png" >
+  <img src="https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/Full/logo2.png" width="96" alt="NOVA RP">
+</p>
+
 <p align="center">
   <b>Панель управления работами для NOVA RP</b><br>
   Единый лаунчер + автоматический решатель капчи + авто-обновления
@@ -44,7 +45,7 @@
 | 🔄 Авто-обновления | `Updater.ahk` подтягивает свежие версии с GitHub |
 | 🛡️ Решатель капчи | Распознаёт слова через Tesseract OCR, выбирает правильный ответ |
 | 📖 Обучаемый словарь | Свои исправления OCR, экспорт/импорт JSON, синхронизация с GitHub |
-| 🌐 Соцсети | Быстрые ссылки на Discord / Telegram / YouTube |
+| 🌐 Соцсети | Быстрые ссылки на Discord / Telegram / YouTube (настраиваются) |
 | ⌨️ Хоткей | По умолчанию `Ctrl+Alt+N` — показать/скрыть панель |
 | 📥 Drag & Drop | Перетащите `.ahk` в окно лаунчера — работа добавится в `works\` |
 
