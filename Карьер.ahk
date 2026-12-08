@@ -17,7 +17,7 @@ ProcessSetPriority("AboveNormal")
 ; @name: Карьер
 ; @window: ⛏️ Карьер
 ; @desc: E старт/стоп · бот жмёт E/У · F10 скрыть · F2 выход
-; @version: 3.0
+; @version: 3.1
 ; @update_url: https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt
 
 if !A_IsAdmin {
