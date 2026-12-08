@@ -1,4 +1,4 @@
-# NOVA_RP_Rabota
+
 # 🛡️ NOVA RP — Лаунчер и решатель капчи
 
 <p align="center">
