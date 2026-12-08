@@ -18,6 +18,13 @@ CaptchaSolver.exe.tmp
 Tesseract-OCR/
 Tesseract-OCR.zip
 
+# Портативный AutoHotkey — только в zip-релизе
+AutoHotkey32.exe
+AutoHotkey64.exe
+AutoHotkey.exe
+NOVA RP.bat
+Запуск.bat
+
 # Временные файлы
 *.tmp
 *.bak
