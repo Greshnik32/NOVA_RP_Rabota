@@ -1,7 +1,7 @@
 [Launcher]
 Version=3.0
-Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Launcher.ahk
-Changelog=Авто-скачивание CaptchaSolver.exe, проверка версии капчи, портативный AutoHotkey в zip
+Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Launcher.ahk
+Changelog=Авто-скачивание CaptchaSolver.exe, проверка версии капчи
 
 [CaptchaSolver]
 Version=1.3.3
@@ -10,12 +10,12 @@ Changelog=Исправлено распознавание цифр, ускоре
 
 [Карьер]
 Version=3.0
-Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Карьер.ahk
+Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Карьер.ahk
 
 [Нефтескважина]
 Version=3.0
-Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
+Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
 
 [Рыбалка]
 Version=3.0
-Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Рыбалка.ahk
+Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Рыбалка.ahk
