@@ -4,7 +4,7 @@ Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/
 Changelog=Авто-скачивание CaptchaSolver.exe, проверка версии капчи, портативный AutoHotkey в zip
 
 [CaptchaSolver]
-Version=2.0
+Version=3.0
 Url=https://github.com/Greshnik32/NOVA_RP_Rabota/releases/download/Tesseract-CaptchaSolver/CaptchaSolver.exe
 Changelog=Исправлено распознавание цифр, ускорен OCR
 
