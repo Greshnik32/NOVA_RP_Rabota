@@ -6,7 +6,7 @@ Changelog=Авто-скачивание CaptchaSolver.exe, проверка ве
 [CaptchaSolver]
 Version=1.4.0
 Url=https://github.com/Greshnik32/NOVA_RP_Rabota/releases/download/Tesseract-CaptchaSolver/CaptchaSolver.exe
-Changelog=Компактный интерфейс, параметры в отдельном окне
+Changelog=Исправлено распознавание цифр, ускорен OCR
 
 [Карьер]
 Version=3.0
