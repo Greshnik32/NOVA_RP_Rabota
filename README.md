@@ -1,7 +1,7 @@
 # 🛡️ NOVA RP — Лаунчер и решатель капчи
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/Full/logo2.png" width="96" alt="NOVA RP">
+  <img src="https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/Full/logo2.png" width="96" alt="NOVA RP">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="../../releases/latest">
-    <img src="https://img.shields.io/github/v/release/Greshnik32/NOVA_RP_Rabota?label=latest&color=E8B339" alt="Latest release">
+    <img src="https://img.shields.io/github/v/release/Greshnik32/N_RP_Rabota?label=latest&color=E8B339" alt="Latest release">
   </a>
   <img src="https://img.shields.io/badge/AutoHotkey-v2-E8B339" alt="AutoHotkey v2">
   <img src="https://img.shields.io/badge/Python-3.10%2B-E8B339" alt="Python 3.10+">
