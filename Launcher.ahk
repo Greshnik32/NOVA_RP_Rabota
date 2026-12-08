@@ -33,7 +33,7 @@ if (A_ScriptDir = A_WinDir "\System32" || A_ScriptDir = A_WinDir "\SysWOW64" || 
 ; ============================================================
 ;  БУТСТРАП: ПРОВЕРКА И СКАЧИВАНИЕ UPDATER.AHK
 ; ============================================================
-global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Updater.ahk"
+global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Updater.ahk"
 global UpdaterPath := A_ScriptDir "\Updater.ahk"
 
 if !FileExist(UpdaterPath) {
