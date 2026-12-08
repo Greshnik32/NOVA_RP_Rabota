@@ -1,1 +1,21 @@
+[Launcher]
+Version=3.0
+Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Launcher.ahk
+Changelog=Авто-скачивание CaptchaSolver.exe, проверка версии капчи, портативный AutoHotkey в zip
 
+[CaptchaSolver]
+Version=1.4.0
+Url=https://github.com/Greshnik32/NOVA_RP_Rabota/releases/download/Tesseract-CaptchaSolver/CaptchaSolver.exe
+Changelog=Компактный интерфейс, параметры в отдельном окне
+
+[Карьер]
+Version=3.0
+Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Карьер.ahk
+
+[Нефтескважина]
+Version=3.0
+Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
+
+[Рыбалка]
+Version=3.0
+Url=https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Рыбалка.ahk
