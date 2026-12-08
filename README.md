@@ -2,7 +2,7 @@
 # 🛡️ NOVA RP — Лаунчер и решатель капчи
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/Full/logo.png" width="96" alt="NOVA RP">
+  <img src="https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/Full/logo1.png">
 </p>
 
 <p align="center">
