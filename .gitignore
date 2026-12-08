@@ -1,0 +1,35 @@
+# Логи и состояние лаунчера
+launcher.log
+launcher.log.1
+launcher_state.ini
+startup_crash.log
+
+# Бэкапы
+backup/
+works/backup/
+
+# Данные решателя капчи
+solver_data/
+works/solver_data/
+
+# Бинарники — только в Releases
+CaptchaSolver.exe
+CaptchaSolver.exe.tmp
+Tesseract-OCR/
+Tesseract-OCR.zip
+
+# Временные файлы
+*.tmp
+*.bak
+*.zip.new
+*.ahk.new
+*.png.new
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
