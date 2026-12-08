@@ -11,7 +11,7 @@ global g_WorkCtrls, g_UpdateCenterOpen, g_SpinnerActive, UpdBtn, MyGui
 global WorksDir, BackupDir, LauncherBackupDir, StateFile, LogFile
 global CLR_BG, CLR_CARD, CLR_GOLD, CLR_TEXT, CLR_TEXT_DIM, CLR_GREEN, CLR_RED, FONT_MAIN
 
-global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/NOVA_RP_Rabota/refs/heads/Full/Updater.ahk"
+global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Updater.ahk"
 
 ; ============================================================
 ;  ЛОГИКА ОБНОВЛЕНИЙ
