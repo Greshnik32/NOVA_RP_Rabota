@@ -11,6 +11,21 @@ global CLR_BG, CLR_CARD, CLR_GOLD, CLR_TEXT, CLR_TEXT_DIM, CLR_GREEN, CLR_RED, F
 global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Updater.ahk"
 
 ; ============================================================
+;  CACHE-BUSTING
+;  raw.githubusercontent.com кэширует файлы на 5 минут через CDN.
+;  Добавляем уникальный query-параметр, чтобы CDN не отдавал
+;  старую копию файла после правок на GitHub.
+; ============================================================
+BustCache(url) {
+    if (url = "")
+        return url
+    if (InStr(url, "nocache="))
+        return url
+    sep := InStr(url, "?") ? "&" : "?"
+    return url . sep . "nocache=" . A_TickCount . "_" . Random(1, 999999)
+}
+
+; ============================================================
 ;  ЛОГИКА ОБНОВЛЕНИЙ
 ; ============================================================
 CheckAllUpdates(silent := false) {
@@ -64,10 +79,13 @@ CheckAllUpdates(silent := false) {
 
         lSect := FindSection(lSections, true, "Launcher", "Лаунчер", "NOVA RP Лаунчер")
         if (IsObject(lSect)) {
+            LogMsg("CheckAllUpdates: Launcher в updates.txt = '" lSect.version "', текущая = '" LAUNCHER_VERSION "'")
             if (lSect.version != "" && lSect.url != "" && CompareVersions(LAUNCHER_VERSION, lSect.version) < 0) {
                 LogMsg("CheckAllUpdates: доступно обновление лаунчера v" lSect.version)
                 launcherUpd := {type: "launcher", name: "NOVA RP Лаунчер", old: LAUNCHER_VERSION, new: lSect.version, url: lSect.url, bgurl: lSect.bgurl, log: lSect.log}
             }
+        } else {
+            LogMsg("CheckAllUpdates: секция [Launcher] не найдена в updates.txt")
         }
 
         cSect := FindSection(lSections, false, "CaptchaSolver", "Капча")
@@ -77,6 +95,7 @@ CheckAllUpdates(silent := false) {
             if (realCapVer = "") {
                 realCapVer := CAPTCHA_VERSION
             }
+            LogMsg("CheckAllUpdates: Captcha в updates.txt = '" cSect.version "', текущая = '" realCapVer "'")
             if (cSect.version != "" && cSect.url != "" && CompareVersions(realCapVer, cSect.version) < 0) {
                 LogMsg("CheckAllUpdates: доступно обновление капчи v" cSect.version)
                 captchaUpd := {type: "captcha", name: "🛡️ Решатель капчи", old: realCapVer, new: cSect.version, url: cSect.url, log: cSect.log}
@@ -96,8 +115,9 @@ CheckAllUpdates(silent := false) {
                 toDelete.Push({work: work, basename: basename})
                 continue
             }
+            LogMsg("CheckAllUpdates: работа '" work.name "' в updates.txt = '" wSect.version "', текущая = '" work.version "'")
             if (wSect.version != "" && wSect.url != "" && CompareVersions(work.version, wSect.version) < 0) {
-                LogMsg("CheckAllUpdates: доступно обновление работы '" work.name "' v" wSect.version " (текущая v" work.version ")")
+                LogMsg("CheckAllUpdates: доступно обновление работы '" work.name "' v" wSect.version)
                 updates.Push({type: "work", name: work.name, old: work.version, new: wSect.version, url: wSect.url, log: wSect.log, path: work.path, icon: work.icon})
                 if (!(work.HasProp("hasUpdate") && work.hasUpdate)) {
                     work.hasUpdate := true
@@ -248,7 +268,6 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
     }
 
     y += 10
-    ; Кнопка "Обновить всё" показывается, если есть хотя бы одно обновление (работа, лаунчер или капча)
     if (updates.Length > 0 || IsObject(launcherUpd) || IsObject(captchaUpd)) {
         btnAll := uGui.Add("Text", Format("x15 y{} w250 h40 +0x200 +0x100 Center Background{} c{}", y, CLR_GOLD, CLR_BG), "Установить / обновить всё")
         btnAll.SetFont("s10 Bold")
@@ -462,7 +481,6 @@ UpdateAllWorks(launcherUpd, captchaUpd, updates, uGui, *) {
         pBar.Value := Floor(step / totalSteps * 100)
     }
 
-    ; 1. Работы
     for u in updates {
         UpdateProgress("Обновление: " u.name)
         try {
@@ -475,7 +493,6 @@ UpdateAllWorks(launcherUpd, captchaUpd, updates, uGui, *) {
         }
     }
 
-    ; 2. Капча
     if (IsObject(captchaUpd)) {
         UpdateProgress("Обновление решателя капчи...")
         try {
@@ -524,14 +541,12 @@ UpdateAllWorks(launcherUpd, captchaUpd, updates, uGui, *) {
         }
     }
 
-    ; 3. Лаунчер (перезапускает приложение, поэтому идёт последним)
     if (IsObject(launcherUpd)) {
         UpdateProgress("Обновление лаунчера...")
         pGui.Destroy()
-        ; Передаём фиктивный GUI, чтобы UpdateLauncher не упал на uGui.Destroy()
         dummyGui := {Destroy: (*) => ""}
         UpdateLauncher(launcherUpd.url, A_ScriptFullPath, dummyGui, launcherUpd.bgurl)
-        return ; UpdateLauncher вызывает ExitApp()
+        return
     }
 
     pGui.Destroy()
@@ -686,30 +701,32 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
 ;  ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 ; ============================================================
 FetchUpdate(url) {
-    LogMsg("FetchUpdate: старт → " url)
+    urlBusted := BustCache(url)
+    LogMsg("FetchUpdate: старт → " urlBusted)
     try {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
         whr.SetTimeouts(3000, 3000, 5000, 5000)
-        whr.Open("GET", url, false)
+        whr.Open("GET", urlBusted, false)
         whr.Send()
         if (whr.Status = 200) {
             LogMsg("FetchUpdate: OK, длина: " StrLen(whr.ResponseText))
             return whr.ResponseText
         }
-        LogMsg("FetchUpdate: HTTP " whr.Status " для " url)
+        LogMsg("FetchUpdate: HTTP " whr.Status " для " urlBusted)
     } catch as e {
-        LogMsg("Ошибка FetchUpdate: " e.Message " | URL: " url)
+        LogMsg("Ошибка FetchUpdate: " e.Message " | URL: " urlBusted)
     }
     return ""
 }
 
 DownloadFile(url, destPath) {
-    LogMsg("DownloadFile: старт → " url)
+    urlBusted := BustCache(url)
+    LogMsg("DownloadFile: старт → " urlBusted)
     LogMsg("DownloadFile: целевой путь: " destPath)
     try {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
         whr.SetTimeouts(5000, 5000, 15000, 15000)
-        whr.Open("GET", url, false)
+        whr.Open("GET", urlBusted, false)
         whr.Send()
         LogMsg("DownloadFile: HTTP статус: " whr.Status)
         if (whr.Status != 200) {
@@ -743,7 +760,7 @@ DownloadFile(url, destPath) {
         f.Close()
         LogMsg("DownloadFile: успешно записан " destPath " (" FileGetSize(destPath) " байт)")
     } catch as e {
-        LogMsg("DownloadFile: ИСКЛЮЧЕНИЕ: " e.Message " | URL: " url " | " e.What)
+        LogMsg("DownloadFile: ИСКЛЮЧЕНИЕ: " e.Message " | URL: " urlBusted " | " e.What)
         throw
     }
 }
@@ -752,8 +769,9 @@ DownloadToFileAsync(url, path) {
     curlPath := A_WinDir "\System32\curl.exe"
     if !FileExist(curlPath)
         curlPath := "curl.exe"
+    urlBusted := BustCache(url)
     try {
-        pid := Run('"' curlPath '" -fsSL --max-time 8 -o "' path '" "' url '"', , "Hide")
+        pid := Run('"' curlPath '" -fsSL --max-time 8 -o "' path '" "' urlBusted '"', , "Hide")
         if !IsNumber(pid)
             return 0
         pidNum := Integer(pid)
