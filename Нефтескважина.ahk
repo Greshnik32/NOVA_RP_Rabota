@@ -17,7 +17,7 @@ ProcessSetPriority("AboveNormal")
 ; @name:Нефтескважина
 ; @window: 🛢️ Нефтескважина
 ; @desc: 4 точки · F4 след. · F5–F8 точки · F9 старт · F10 скрыть
-; @version: 3.0
+; @version: 3.1
 ; @update_url: https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt
 
 SendMode("Event")
