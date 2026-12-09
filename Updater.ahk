@@ -380,9 +380,17 @@ DownloadWork(u) {
             backups.Push(A_LoopFilePath)
         }
         if (backups.Length > 5) {
-            Sort(backups)
-            Loop backups.Length - 5 {
-                try FileDelete(backups[A_Index])
+            ; Сортировка массива путей через строку (AHK v2 Sort работает со строками)
+            str := ""
+            for b in backups
+                str .= b "`n"
+            sortedStr := Sort(str, "C")  ; C = case-sensitive, построчная сортировка
+            sortedArr := StrSplit(sortedStr, "`n", "`r")
+            ; Удаляем самые старые (в имени файла timestamp, лексикографическая сортировка = хронологическая)
+            toDeleteCount := sortedArr.Length - 5
+            Loop toDeleteCount {
+                if (sortedArr[A_Index] != "")
+                    try FileDelete(sortedArr[A_Index])
             }
         }
     }
@@ -605,12 +613,6 @@ FetchUpdate(url) {
     return ""
 }
 
-; ------------------------------------------------------------
-;  DownloadFile — исправленная версия
-;  whr.ResponseBody возвращает ComObjArray (SAFEARRAY).
-;  File.RawWrite не умеет работать с ComObjArray напрямую,
-;  поэтому копируем данные в Buffer через SafeArrayAccessData.
-; ------------------------------------------------------------
 DownloadFile(url, destPath) {
     LogMsg("DownloadFile: старт → " url)
     LogMsg("DownloadFile: целевой путь: " destPath)
@@ -632,7 +634,6 @@ DownloadFile(url, destPath) {
         if (size < 10) {
             throw Error("Ответ слишком мал (" size " байт)")
         }
-        ; --- Конвертация ComObjArray (SAFEARRAY) в Buffer ---
         buf := Buffer(size)
         pData := 0
         try {
@@ -644,7 +645,6 @@ DownloadFile(url, destPath) {
             if (pData)
                 DllCall("oleaut32\SafeArrayUnaccessData", "Ptr", ComObjValue(body))
         }
-        ; ----------------------------------------------------
         f := FileOpen(destPath, "w", "CP0")
         if (!IsObject(f)) {
             throw Error("Не удалось открыть файл для записи: " destPath)
