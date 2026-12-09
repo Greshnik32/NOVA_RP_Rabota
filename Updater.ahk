@@ -1,8 +1,5 @@
 #Requires AutoHotkey v2.0
 
-; Отключаем VarUnset для этого файла — ложные срабатывания на вызовах
-; функций, определённых ниже (DownloadFile, FetchUpdate и т.п.).
-; В конце файла предупреждение восстанавливается.
 #Warn VarUnset, Off
 
 ; --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ДЛЯ СВЯЗИ С LAUNCHER.AHK ---
@@ -22,6 +19,7 @@ CheckAllUpdates(silent := false) {
     if (g_UpdateCenterOpen) {
         return
     }
+    LogMsg("CheckAllUpdates: старт (silent=" (silent ? "1" : "0") ")")
     g_SpinnerActive := true
     SetTimer(AnimateSpinner, 150)
 
@@ -34,6 +32,8 @@ CheckAllUpdates(silent := false) {
             path: mainPath,
             url: LAUNCHER_UPDATE_URL
         }
+        if (mainJob.pid = 0)
+            LogMsg("CheckAllUpdates: curl не запустился для " LAUNCHER_UPDATE_URL)
 
         workJobs := []
         for entry in g_WorkCtrls {
@@ -43,10 +43,14 @@ CheckAllUpdates(silent := false) {
             }
             tmp := A_Temp "\_nova_upd_w_" A_TickCount "_" A_Index ".txt"
             pid := DownloadToFileAsync(work.update_url, tmp)
+            if (pid = 0)
+                LogMsg("CheckAllUpdates: curl не запустился для " work.update_url)
             workJobs.Push({work: work, path: tmp, pid: pid, url: work.update_url})
         }
 
         mainText := WaitAndReadJob(mainJob)
+        if (mainText = "")
+            LogMsg("CheckAllUpdates: пустой ответ от " LAUNCHER_UPDATE_URL)
         lSections := ParseUpdateFile(mainText)
 
         for job in workJobs {
@@ -61,6 +65,7 @@ CheckAllUpdates(silent := false) {
         lSect := FindSection(lSections, true, "Launcher", "Лаунчер", "NOVA RP Лаунчер")
         if (IsObject(lSect)) {
             if (lSect.version != "" && lSect.url != "" && CompareVersions(LAUNCHER_VERSION, lSect.version) < 0) {
+                LogMsg("CheckAllUpdates: доступно обновление лаунчера v" lSect.version)
                 launcherUpd := {type: "launcher", name: "NOVA RP Лаунчер", old: LAUNCHER_VERSION, new: lSect.version, url: lSect.url, bgurl: lSect.bgurl, log: lSect.log}
             }
         }
@@ -73,6 +78,7 @@ CheckAllUpdates(silent := false) {
                 realCapVer := CAPTCHA_VERSION
             }
             if (cSect.version != "" && cSect.url != "" && CompareVersions(realCapVer, cSect.version) < 0) {
+                LogMsg("CheckAllUpdates: доступно обновление капчи v" cSect.version)
                 captchaUpd := {type: "captcha", name: "🛡️ Решатель капчи", old: realCapVer, new: cSect.version, url: cSect.url, log: cSect.log}
             }
         }
@@ -91,6 +97,7 @@ CheckAllUpdates(silent := false) {
                 continue
             }
             if (wSect.version != "" && wSect.url != "" && CompareVersions(work.version, wSect.version) < 0) {
+                LogMsg("CheckAllUpdates: доступно обновление работы '" work.name "' v" wSect.version " (текущая v" work.version ")")
                 updates.Push({type: "work", name: work.name, old: work.version, new: wSect.version, url: wSect.url, log: wSect.log, path: work.path, icon: work.icon})
                 if (!(work.HasProp("hasUpdate") && work.hasUpdate)) {
                     work.hasUpdate := true
@@ -113,8 +120,10 @@ CheckAllUpdates(silent := false) {
                 }
                 try FileDelete(item.work.path)
                 deletedCount++
+                LogMsg("CheckAllUpdates: удалена работа '" item.basename "'")
                 needRebuild := true
-            } catch {
+            } catch as e {
+                LogMsg("CheckAllUpdates: не удалось удалить '" item.basename "': " e.Message)
             }
         }
 
@@ -136,6 +145,7 @@ CheckAllUpdates(silent := false) {
                 }
             }
             if (!isInstalled) {
+                LogMsg("CheckAllUpdates: доступна новая работа '" secName "' v" sect.version)
                 updates.Push({type: "install", name: secName, old: "", new: sect.version, url: sect.url, log: sect.log, path: WorksDir "\" secName ".ahk", icon: "📥"})
             }
         }
@@ -155,6 +165,8 @@ CheckAllUpdates(silent := false) {
         } else if (!silent && deletedCount = 0) {
             ShowToast("Обновления", "У вас установлена последняя версия!", "info")
         }
+    } catch as e {
+        LogMsg("CheckAllUpdates: ИСКЛЮЧЕНИЕ: " e.Message " | " e.What)
     } finally {
         g_SpinnerActive := false
         SetTimer(AnimateSpinner, 0)
@@ -260,6 +272,7 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
 
 UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
     global CLR_BG, CLR_GOLD, CLR_CARD, g_UpdateCenterOpen, FONT_MAIN, CAPTCHA_VERSION, StateFile, MyGui
+    LogMsg("UpdateCaptchaSolver: старт → v" newVersion " | URL: " dlUrl)
     g_UpdateCenterOpen := false
     uGui.Destroy()
 
@@ -267,6 +280,7 @@ UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
     if (targetPath = "") {
         targetPath := A_ScriptDir "\CaptchaSolver.exe"
     }
+    LogMsg("UpdateCaptchaSolver: целевой путь: " targetPath)
 
     pGui := Gui("+AlwaysOnTop -Resize -MaximizeBox", "Обновление капчи...")
     try {
@@ -284,13 +298,15 @@ UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
 
     tempFile := targetPath ".new"
     try DownloadFile(dlUrl, tempFile)
-    catch {
-        ShowToast("Ошибка", "Не удалось скачать обновление", "error")
+    catch as e {
+        LogMsg("UpdateCaptchaSolver: ошибка скачивания: " e.Message)
+        ShowToast("Ошибка", "Не удалось скачать обновление капчи`n" e.Message, "error")
         try FileDelete(tempFile)
         pGui.Destroy()
         return
     }
     pBar.Value := 50
+    LogMsg("UpdateCaptchaSolver: файл скачан, размер: " (FileExist(tempFile) ? FileGetSize(tempFile) : "нет файла"))
 
     try ProcessClose("CaptchaSolver.exe")
     Loop 20 {
@@ -309,12 +325,14 @@ UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
             FileMove(tempFile, targetPath)
             replaced := true
             break
-        } catch {
+        } catch as e {
+            LogMsg("UpdateCaptchaSolver: попытка замены не удалась: " e.Message)
             Sleep(500)
         }
     }
 
     if (!replaced || !FileExist(targetPath)) {
+        LogMsg("UpdateCaptchaSolver: не удалось заменить файл")
         ShowToast("Ошибка", "Не удалось заменить файл. Закройте CaptchaSolver вручную.", "error")
         try FileDelete(tempFile)
         pGui.Destroy()
@@ -330,6 +348,7 @@ UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
     Sleep(300)
     pGui.Destroy()
 
+    LogMsg("UpdateCaptchaSolver: успешно обновлён до v" newVersion)
     ShowToast("Успех", "Решатель капчи обновлён до v" newVersion, "success")
     CAPTCHA_VERSION := newVersion
     try IniWrite(newVersion, StateFile, "captcha", "version")
@@ -342,13 +361,20 @@ UpdateCaptchaSolver(dlUrl, newVersion, uGui) {
 
 DownloadWork(u) {
     global BackupDir
+    LogMsg("DownloadWork: старт для '" u.name "' | URL: " u.url)
     ext := ""
     name_no_ext := ""
     SplitPath(u.path, , , &ext, &name_no_ext)
     tempFile := A_Temp "\" name_no_ext "_update." ext
+    LogMsg("DownloadWork: временный файл: " tempFile)
     if (FileExist(u.path) && DirExist(BackupDir)) {
         bakName := name_no_ext "_" FormatTime(A_Now, "yyyyMMdd_HHmmss") "." ext
-        try FileCopy(u.path, BackupDir "\" bakName)
+        try {
+            FileCopy(u.path, BackupDir "\" bakName)
+            LogMsg("DownloadWork: бэкап создан: " BackupDir "\" bakName)
+        } catch as e {
+            LogMsg("DownloadWork: не удалось создать бэкап: " e.Message)
+        }
         backups := []
         Loop Files, BackupDir "\" name_no_ext "_*." ext, "F" {
             backups.Push(A_LoopFilePath)
@@ -360,13 +386,24 @@ DownloadWork(u) {
             }
         }
     }
-    try DownloadFile(u.url, tempFile)
-    catch {
+    try {
+        DownloadFile(u.url, tempFile)
+    } catch as e {
+        LogMsg("DownloadWork: ошибка скачивания: " e.Message)
         try FileDelete(tempFile)
         throw
     }
-    try FileDelete(u.path)
-    FileMove(tempFile, u.path)
+    try {
+        if FileExist(u.path) {
+            FileDelete(u.path)
+        }
+        FileMove(tempFile, u.path)
+        LogMsg("DownloadWork: файл перемещён в " u.path)
+    } catch as e {
+        LogMsg("DownloadWork: ошибка перемещения: " e.Message)
+        try FileDelete(tempFile)
+        throw
+    }
 }
 
 UpdateWork(u, uGui, *) {
@@ -378,8 +415,9 @@ UpdateWork(u, uGui, *) {
         uGui.Destroy()
         RebuildLauncher()
         RefreshHeaderStatus(true)
-    } catch {
-        ShowToast("Ошибка", "Не удалось: " u.name, "error")
+    } catch as e {
+        LogMsg("UpdateWork: ИСКЛЮЧЕНИЕ для '" u.name "': " e.Message)
+        ShowToast("Ошибка", "Не удалось: " u.name "`n`n" e.Message, "error")
     }
 }
 
@@ -391,8 +429,10 @@ UpdateAllWorks(updates, uGui, *) {
         try {
             DownloadWork(u)
             ok++
-        } catch {
+            LogMsg("UpdateAllWorks: OK '" u.name "'")
+        } catch as e {
             fail++
+            LogMsg("UpdateAllWorks: ОШИБКА '" u.name "': " e.Message)
         }
     }
     ShowToast("Готово", "Успешно: " ok ", Ошибок: " fail, (fail=0 ? "success" : "error"))
@@ -404,6 +444,7 @@ UpdateAllWorks(updates, uGui, *) {
 
 UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
     global CLR_BG, CLR_GOLD, CLR_CARD, LauncherBackupDir, g_UpdateCenterOpen, FONT_MAIN, MyGui, UPDATER_URL
+    LogMsg("UpdateLauncher: старт | URL: " dlUrl " | target: " targetPath)
     g_UpdateCenterOpen := false
     uGui.Destroy()
     ext := ""
@@ -429,11 +470,12 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
 
     try {
         DownloadFile(dlUrl, tempFile)
+        LogMsg("UpdateLauncher: основной файл скачан, размер: " FileGetSize(tempFile))
         pBar.Value := 30
         
         try DownloadFile(UPDATER_URL, tempUpdater)
-        catch {
-            ; Если Updater.ahk не скачался, пробуем хотя бы основной файл
+        catch as e {
+            LogMsg("UpdateLauncher: Updater.ahk не скачан: " e.Message)
         }
         pBar.Value := 50
         
@@ -442,11 +484,15 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
             try {
                 DownloadFile(bgUrl, bgNewPath)
                 hasBgUpdate := true
+                LogMsg("UpdateLauncher: bg.png скачан")
+            } catch as e {
+                LogMsg("UpdateLauncher: bg.png не скачан: " e.Message)
             }
         }
         pBar.Value := 100
-    } catch {
-        ShowToast("Ошибка", "Не удалось скачать", "error")
+    } catch as e {
+        LogMsg("UpdateLauncher: ИСКЛЮЧЕНИЕ при скачивании: " e.Message " | " e.What)
+        ShowToast("Ошибка", "Не удалось скачать: " e.Message, "error")
         pGui.Destroy()
         return
     }
@@ -458,11 +504,12 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
         try {
             FileCopy(targetPath, LauncherBackupDir "\" bakName)
             bakPath := LauncherBackupDir "\" bakName
+            LogMsg("UpdateLauncher: бэкап: " bakPath)
+        } catch as e {
+            LogMsg("UpdateLauncher: бэкап не создан: " e.Message)
         }
     }
 
-    ; updaterRunner — переименовано из updaterPath, чтобы не конфликтовать
-    ; с глобальной UpdaterPath из Launcher.ahk (LocalSameAsGlobal)
     updaterRunner := A_Temp "\nova_updater.ahk"
     q := Chr(34)
     
@@ -474,7 +521,6 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
     ahkCode .= "Sleep(1000)`n"
     ahkCode .= "success := false`n"
     
-    ; Обновление главного файла
     ahkCode .= "Loop 20 {`n"
     ahkCode .= "    try {`n"
     ahkCode .= "        if FileExist(" q targetPath q ")`n"
@@ -487,7 +533,6 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
     ahkCode .= "    }`n"
     ahkCode .= "}`n"
 
-    ; Обновление файла Updater.ahk
     ahkCode .= "targetUpdater := " q A_ScriptDir "\Updater.ahk" q "`n"
     ahkCode .= "if FileExist(" q tempUpdater q ") {`n"
     ahkCode .= "    Loop 10 {`n"
@@ -527,12 +572,15 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
     
     try FileDelete(updaterRunner)
     FileAppend(ahkCode, updaterRunner, "UTF-8")
+    LogMsg("UpdateLauncher: скрипт-обновлятор записан: " updaterRunner)
     
     try Run('"' A_AhkPath '" "' updaterRunner '"')
-    catch {
+    catch as e {
+        LogMsg("UpdateLauncher: не удалось запустить обновлятор: " e.Message)
         try Run(updaterRunner)
     }
     
+    LogMsg("UpdateLauncher: завершение, выход из приложения")
     ExitApp()
 }
 
@@ -540,47 +588,90 @@ UpdateLauncher(dlUrl, targetPath, uGui, bgUrl := "", *) {
 ;  ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 ; ============================================================
 FetchUpdate(url) {
+    LogMsg("FetchUpdate: старт → " url)
     try {
         whr := ComObject("WinHttp.WinHttpRequest.5.1")
         whr.SetTimeouts(3000, 3000, 5000, 5000)
         whr.Open("GET", url, false)
         whr.Send()
         if (whr.Status = 200) {
+            LogMsg("FetchUpdate: OK, длина: " StrLen(whr.ResponseText))
             return whr.ResponseText
         }
+        LogMsg("FetchUpdate: HTTP " whr.Status " для " url)
     } catch as e {
-        LogMsg("Ошибка FetchUpdate: " e.Message)
+        LogMsg("Ошибка FetchUpdate: " e.Message " | URL: " url)
     }
     return ""
 }
 
+; ------------------------------------------------------------
+;  DownloadFile — исправленная версия
+;  whr.ResponseBody возвращает ComObjArray (SAFEARRAY).
+;  File.RawWrite не умеет работать с ComObjArray напрямую,
+;  поэтому копируем данные в Buffer через SafeArrayAccessData.
+; ------------------------------------------------------------
 DownloadFile(url, destPath) {
-    whr := ComObject("WinHttp.WinHttpRequest.5.1")
-    whr.SetTimeouts(5000, 5000, 15000, 15000)
-    whr.Open("GET", url, false)
-    whr.Send()
-    if (whr.Status != 200) {
-        throw Error("HTTP " whr.Status)
-    }
-    f := FileOpen(destPath, "w", "CP0")
-    if (!IsObject(whr.ResponseBody)) {
+    LogMsg("DownloadFile: старт → " url)
+    LogMsg("DownloadFile: целевой путь: " destPath)
+    try {
+        whr := ComObject("WinHttp.WinHttpRequest.5.1")
+        whr.SetTimeouts(5000, 5000, 15000, 15000)
+        whr.Open("GET", url, false)
+        whr.Send()
+        LogMsg("DownloadFile: HTTP статус: " whr.Status)
+        if (whr.Status != 200) {
+            throw Error("HTTP " whr.Status)
+        }
+        body := whr.ResponseBody
+        if (!IsObject(body)) {
+            throw Error("Пустой ответ")
+        }
+        size := body.MaxIndex() + 1
+        LogMsg("DownloadFile: размер ответа: " size " байт")
+        if (size < 10) {
+            throw Error("Ответ слишком мал (" size " байт)")
+        }
+        ; --- Конвертация ComObjArray (SAFEARRAY) в Buffer ---
+        buf := Buffer(size)
+        pData := 0
+        try {
+            DllCall("oleaut32\SafeArrayAccessData", "Ptr", ComObjValue(body), "Ptr*", &pData)
+            if (pData) {
+                DllCall("RtlMoveMemory", "Ptr", buf, "Ptr", pData, "UInt", size)
+            }
+        } finally {
+            if (pData)
+                DllCall("oleaut32\SafeArrayUnaccessData", "Ptr", ComObjValue(body))
+        }
+        ; ----------------------------------------------------
+        f := FileOpen(destPath, "w", "CP0")
+        if (!IsObject(f)) {
+            throw Error("Не удалось открыть файл для записи: " destPath)
+        }
+        f.RawWrite(buf)
         f.Close()
-        throw Error("Пустой ответ")
+        LogMsg("DownloadFile: успешно записан " destPath " (" FileGetSize(destPath) " байт)")
+    } catch as e {
+        LogMsg("DownloadFile: ИСКЛЮЧЕНИЕ: " e.Message " | URL: " url " | " e.What)
+        throw
     }
-    f.RawWrite(whr.ResponseBody)
-    f.Close()
 }
 
 DownloadToFileAsync(url, path) {
+    curlPath := A_WinDir "\System32\curl.exe"
+    if !FileExist(curlPath)
+        curlPath := "curl.exe"
     try {
-        pid := Run('curl.exe -fsSL --max-time 8 -o "' path '" "' url '"', , "Hide")
+        pid := Run('"' curlPath '" -fsSL --max-time 8 -o "' path '" "' url '"', , "Hide")
         if !IsNumber(pid)
             return 0
         pidNum := Integer(pid)
         if (pidNum <= 0)
             return 0
         return pidNum
-    } catch {
+    } catch as e {
+        LogMsg("DownloadToFileAsync: ошибка запуска curl: " e.Message)
         return 0
     }
 }
@@ -609,6 +700,7 @@ WaitAndReadJob(job) {
         try FileDelete(job.path)
     }
     if (text = "" && job.HasProp("url") && job.url != "") {
+        LogMsg("WaitAndReadJob: файл пуст, пробую FetchUpdate для " job.url)
         text := FetchUpdate(job.url)
     }
     return text
@@ -726,5 +818,4 @@ GetCaptchaVersionFromExe(exePath) {
     return ""
 }
 
-; Восстанавливаем VarUnset для кода, который идёт после #Include в Launcher.ahk
 #Warn VarUnset
