@@ -1,21 +1,21 @@
 [Launcher]
-Version=3.1
+Version=3.0
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Launcher.ahk
 Changelog=Авто-скачивание CaptchaSolver.exe, проверка версии капчи
 
 [CaptchaSolver]
-Version=1.3.3
+Version=1.3.4
 Url=https://github.com/Greshnik32/N_RP_Rabota/releases/download/Tesseract-CaptchaSolver/CaptchaSolver.exe
 Changelog=Исправлено распознавание цифр, ускорен OCR
 
 [Карьер]
-Version=3.1
+Version=3.0
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Карьер.ahk
 
 [Нефтескважина]
-Version=3.0
+Version=3.7
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
 
 [Рыбалка]
-Version=3.0
+Version=3.8
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Рыбалка.ahk
