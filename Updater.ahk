@@ -248,10 +248,11 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
     }
 
     y += 10
-    if (updates.Length > 0) {
+    ; Кнопка "Обновить всё" показывается, если есть хотя бы одно обновление (работа, лаунчер или капча)
+    if (updates.Length > 0 || IsObject(launcherUpd) || IsObject(captchaUpd)) {
         btnAll := uGui.Add("Text", Format("x15 y{} w250 h40 +0x200 +0x100 Center Background{} c{}", y, CLR_GOLD, CLR_BG), "Установить / обновить всё")
         btnAll.SetFont("s10 Bold")
-        btnAll.OnEvent("Click", UpdateAllWorks.Bind(updates, uGui))
+        btnAll.OnEvent("Click", UpdateAllWorks.Bind(launcherUpd, captchaUpd, updates, uGui))
     }
 
     closeHandler(*) {
@@ -380,13 +381,11 @@ DownloadWork(u) {
             backups.Push(A_LoopFilePath)
         }
         if (backups.Length > 5) {
-            ; Сортировка массива путей через строку (AHK v2 Sort работает со строками)
             str := ""
             for b in backups
                 str .= b "`n"
-            sortedStr := Sort(str, "C")  ; C = case-sensitive, построчная сортировка
+            sortedStr := Sort(str, "C")
             sortedArr := StrSplit(sortedStr, "`n", "`r")
-            ; Удаляем самые старые (в имени файла timestamp, лексикографическая сортировка = хронологическая)
             toDeleteCount := sortedArr.Length - 5
             Loop toDeleteCount {
                 if (sortedArr[A_Index] != "")
@@ -429,11 +428,43 @@ UpdateWork(u, uGui, *) {
     }
 }
 
-UpdateAllWorks(updates, uGui, *) {
-    global g_UpdateCenterOpen
+UpdateAllWorks(launcherUpd, captchaUpd, updates, uGui, *) {
+    global g_UpdateCenterOpen, CLR_BG, CLR_GOLD, CLR_CARD, FONT_MAIN, MyGui, CAPTCHA_VERSION, StateFile
+    
+    g_UpdateCenterOpen := false
+    uGui.Destroy()
+    
+    totalSteps := updates.Length + (IsObject(captchaUpd) ? 1 : 0) + (IsObject(launcherUpd) ? 1 : 0)
+    if (totalSteps = 0)
+        return
+
+    pGui := Gui("+AlwaysOnTop -Resize -MaximizeBox", "Обновление...")
+    try {
+        if (IsObject(MyGui) && MyGui.Hwnd)
+            pGui.Opt("+Owner" MyGui.Hwnd)
+    }
+    pGui.BackColor := CLR_BG
+    pGui.SetFont("s10", FONT_MAIN)
+    pText := pGui.Add("Text", Format("x15 y15 w300 c{} Background{}", CLR_GOLD, CLR_BG), "Подготовка...")
+    pBar := pGui.Add("Progress", Format("x15 y45 w300 h20 -Theme Background{} c{}", CLR_CARD, CLR_GOLD), 0)
+    pGui.OnEvent("Escape", (*) => "")
+    pGui.Show("w330 h80 Center")
+    try WinActivate("ahk_id " pGui.Hwnd)
+    SetAcrylic(pGui.Hwnd)
+
+    step := 0
     ok := 0
     fail := 0
+
+    UpdateProgress(txt) {
+        pText.Value := txt
+        step++
+        pBar.Value := Floor(step / totalSteps * 100)
+    }
+
+    ; 1. Работы
     for u in updates {
+        UpdateProgress("Обновление: " u.name)
         try {
             DownloadWork(u)
             ok++
@@ -443,9 +474,68 @@ UpdateAllWorks(updates, uGui, *) {
             LogMsg("UpdateAllWorks: ОШИБКА '" u.name "': " e.Message)
         }
     }
+
+    ; 2. Капча
+    if (IsObject(captchaUpd)) {
+        UpdateProgress("Обновление решателя капчи...")
+        try {
+            targetPath := FindCaptchaExe()
+            if (targetPath = "")
+                targetPath := A_ScriptDir "\CaptchaSolver.exe"
+                
+            tempFile := targetPath ".new"
+            DownloadFile(captchaUpd.url, tempFile)
+            
+            try ProcessClose("CaptchaSolver.exe")
+            Loop 20 {
+                if (!ProcessExist("CaptchaSolver.exe"))
+                    break
+                Sleep(500)
+            }
+            
+            replaced := false
+            Loop 10 {
+                try {
+                    if FileExist(targetPath)
+                        FileDelete(targetPath)
+                    FileMove(tempFile, targetPath)
+                    replaced := true
+                    break
+                } catch as e {
+                    Sleep(500)
+                }
+            }
+            
+            if (!replaced || !FileExist(targetPath)) {
+                throw Error("Не удалось заменить файл капчи (заблокирован?)")
+            }
+            
+            altPath := (targetPath = A_ScriptDir "\CaptchaSolver.exe") ? A_ScriptDir "\Tesseract-OCR\CaptchaSolver.exe" : A_ScriptDir "\CaptchaSolver.exe"
+            if (FileExist(altPath))
+                try FileDelete(altPath)
+                
+            CAPTCHA_VERSION := captchaUpd.new
+            try IniWrite(captchaUpd.new, StateFile, "captcha", "version")
+            ok++
+            LogMsg("UpdateAllWorks: OK капча v" captchaUpd.new)
+        } catch as e {
+            fail++
+            LogMsg("UpdateAllWorks: ОШИБКА капчи: " e.Message)
+        }
+    }
+
+    ; 3. Лаунчер (перезапускает приложение, поэтому идёт последним)
+    if (IsObject(launcherUpd)) {
+        UpdateProgress("Обновление лаунчера...")
+        pGui.Destroy()
+        ; Передаём фиктивный GUI, чтобы UpdateLauncher не упал на uGui.Destroy()
+        dummyGui := {Destroy: (*) => ""}
+        UpdateLauncher(launcherUpd.url, A_ScriptFullPath, dummyGui, launcherUpd.bgurl)
+        return ; UpdateLauncher вызывает ExitApp()
+    }
+
+    pGui.Destroy()
     ShowToast("Готово", "Успешно: " ok ", Ошибок: " fail, (fail=0 ? "success" : "error"))
-    g_UpdateCenterOpen := false
-    uGui.Destroy()
     RebuildLauncher()
     RefreshHeaderStatus(true)
 }
