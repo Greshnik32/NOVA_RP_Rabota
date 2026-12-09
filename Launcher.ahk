@@ -40,7 +40,7 @@ if !FileExist(UpdaterPath) {
 
 #Include *i Updater.ahk
 
-global LAUNCHER_VERSION := "3.0"
+global LAUNCHER_VERSION := "3.1"
 global CAPTCHA_VERSION  := "1.3.4"
 global LAUNCHER_UPDATE_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt"
 global CAPTCHA_WINDOW_TITLE := "Решатель капчи"
@@ -274,7 +274,7 @@ EnsureTesseract() {
     }
 
     for d in [A_ScriptDir "\Tesseract-OCR", A_ScriptDir, "C:\Program Files\Tesseract-OCR", "C:\Program Files (x86)\Tesseract-OCR"] {
-        if (FileExist(d "\tesseract.exe") && !FileExist(d "\essdata\rus.traineddata")) {
+        if (FileExist(d "\tesseract.exe") && !FileExist(d "\tessdata\rus.traineddata")) {
             logTess("Tesseract-OCR: найден " d "\tesseract.exe, но НЕТ tessdata\rus.traineddata")
             ShowToast("Tesseract-OCR", "Найден tesseract.exe в:`n" d "`n`nНо нет файла tessdata\rus.traineddata.`nЛаунчер скачает полный пакет.", "info")
             break
@@ -291,19 +291,42 @@ EnsureTesseract() {
     zipPath := A_Temp "\Tesseract-OCR.zip"
     try FileDelete(zipPath)
 
+    started := false
+
+    ; --- Попытка 1: curl по полному пути (асинхронно) ---
+    curlPath := A_WinDir "\System32\curl.exe"
+    if !FileExist(curlPath)
+        curlPath := "curl.exe"
     try {
-        pid := Run('curl.exe -fsSL --max-time 300 -o "' zipPath '" "' TESSERACT_PACK_URL '"', , "Hide")
-        if !IsNumber(pid) || Integer(pid) <= 0 {
-            logTess("Tesseract-OCR: curl не запустился")
-            CloseTessProgress()
-            ShowToast("Ошибка", "Не удалось запустить загрузку Tesseract", "error")
-            return
+        pid := Run('"' curlPath '" -fsSL --max-time 300 -o "' zipPath '" "' TESSERACT_PACK_URL '"', , "Hide")
+        if IsNumber(pid) && Integer(pid) > 0 {
+            g_TessJob := {pid: Integer(pid), zipPath: zipPath}
+            started := true
+            logTess("Tesseract-OCR: curl запущен, PID=" pid)
+        } else {
+            logTess("Tesseract-OCR: curl вернул pid=" pid " — переход на WinHttp")
         }
-        g_TessJob := {pid: Integer(pid), zipPath: zipPath}
     } catch as e {
-        logTess("Tesseract-OCR: " e.Message)
+        logTess("Tesseract-OCR: curl ошибка: " e.Message " — переход на WinHttp")
+    }
+
+    ; --- Попытка 2: WinHttp синхронно (как для Common.ahk — проверенно работает) ---
+    if (!started) {
+        try {
+            DownloadFile(TESSERACT_PACK_URL, zipPath)
+        } catch as e {
+            logTess("Tesseract-OCR: WinHttp ошибка: " e.Message)
+        }
+        if (FileExist(zipPath) && FileGetSize(zipPath) > 1024) {
+            logTess("Tesseract-OCR: WinHttp OK, размер " FileGetSize(zipPath) " байт")
+            g_TessJob := {pid: 0, zipPath: zipPath}
+            started := true
+        }
+    }
+
+    if (!started) {
         CloseTessProgress()
-        ShowToast("Ошибка", "Не удалось запустить загрузку Tesseract", "error")
+        ShowToast("Ошибка", "Не удалось загрузить Tesseract-OCR.`nПроверьте интернет и права доступа к " A_Temp, "error")
         return
     }
 
@@ -435,10 +458,13 @@ PollTessJob() {
         SetTimer(PollTessJob, 0)
         return
     }
-    try {
-        if (ProcessExist(g_TessJob.pid))
-            return
-    } catch {
+
+    if (g_TessJob.pid > 0) {
+        try {
+            if (ProcessExist(g_TessJob.pid))
+                return
+        } catch {
+        }
     }
 
     SetTimer(PollTessJob, 0)
@@ -652,8 +678,6 @@ BuildLauncher() {
     MyGui.MarginX := 0
     MyGui.MarginY := 0
 
-    ; Фоновая картинка остаётся 950x700, окно 680 — картинка обрезается справа.
-    ; Чтобы фон идеально подходил, обновите bg.png под ширину 680.
     if FileExist(A_ScriptDir "\bg.png") {
         MyGui.Add("Picture", "x0 y0 w950 h700", A_ScriptDir "\bg.png")
     } else if FileExist(A_ScriptDir "\bg.jpg") {
