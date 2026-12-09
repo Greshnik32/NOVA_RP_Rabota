@@ -13,9 +13,9 @@ Version=3.0
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Карьер.ahk
 
 [Нефтескважина]
-Version=3.7
+Version=3.0
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
 
 [Рыбалка]
-Version=3.8
+Version=3.0
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Рыбалка.ahk
