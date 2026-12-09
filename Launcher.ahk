@@ -1,17 +1,11 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Warn All
-; VarUnset отключён: Updater.ahk подключается через #Include *i, и при самом
-; первом запуске (до бутстрапа) файла ещё нет — парсер ложно считает
-; CheckAllUpdates и др. необъявленными переменными. Остальные предупреждения
-; (LocalSameAsGlobal, Unreachable, Unused и т.д.) продолжают работать.
 #Warn VarUnset, Off
 SetTitleMatchMode(2)
 
-; --- DPI AWARENESS ---
 try DllCall("SetProcessDpiAwarenessContext", "Ptr", -4)
 
-; --- АВТО-ЭЛЕВАЦИЯ ---
 if !A_IsAdmin {
     try {
         Run('*RunAs "' A_ScriptFullPath '"')
@@ -22,17 +16,11 @@ if !A_IsAdmin {
     }
 }
 
-; ============================================================
-;  ЗАЩИТА ОТ СИСТЕМНЫХ ПАПОК
-; ============================================================
 if (A_ScriptDir = A_WinDir "\System32" || A_ScriptDir = A_WinDir "\SysWOW64" || InStr(A_ScriptDir, A_WinDir "\System32\")) {
     MsgBox("Лаунчер запущен из системной папки!`n`nПереместите папку с лаунчером в обычное место.", "NOVA RP - Ошибка", "Icon!")
     ExitApp()
 }
 
-; ============================================================
-;  БУТСТРАП: ПРОВЕРКА И СКАЧИВАНИЕ UPDATER.AHK
-; ============================================================
 global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Updater.ahk"
 global UpdaterPath := A_ScriptDir "\Updater.ahk"
 
@@ -50,7 +38,6 @@ if !FileExist(UpdaterPath) {
     ExitApp()
 }
 
-; --- ПОДКЛЮЧЕНИЕ МОДУЛЯ ОБНОВЛЕНИЙ ---
 #Include *i Updater.ahk
 
 global LAUNCHER_VERSION := "3.0"
@@ -68,10 +55,6 @@ global LauncherBackupDir := A_ScriptDir "\backup"
 global StateFile         := A_ScriptDir "\launcher_state.ini"
 global LogFile           := A_ScriptDir "\launcher.log"
 
-; Читаем актуальную версию капчи из launcher_state.ini.
-; Updater.ahk может писать её в [captcha] или в [CaptchaSolver] — пробуем обе.
-; Имя _capVer с подчёркиванием, чтобы не создавать глобальную v —
-; в Updater.ahk есть локальная v, и #Warn All ругался на совпадение имён.
 try {
     _capVer := IniRead(StateFile, "captcha", "version", "")
     if (_capVer = "")
@@ -96,9 +79,6 @@ if !DirExist(LauncherBackupDir) {
 RotateLog()
 LogMsg("=== Лаунчер запущен (v" LAUNCHER_VERSION ") ===")
 
-; ============================================================
-;  ГЛОБАЛЬНЫЙ TRY/CATCH
-; ============================================================
 OnError(GlobalErrorHandler)
 GlobalErrorHandler(err, mode) {
     global LogFile
@@ -114,7 +94,6 @@ GlobalErrorHandler(err, mode) {
 
 try RegWrite(10000, "REG_DWORD", "HKCU\Control Panel\Desktop", "LowLevelHooksTimeout")
 
-; --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ---
 global MyGui := "", StatusText := "", HeaderStatus := "", UpdBtn := ""
 global g_WorkCtrls       := []
 global g_WatchingWindow  := ""
@@ -129,7 +108,6 @@ global g_TessProgressGui := ""
 global g_SystemIssueCount := -1
 global g_CurrentHotkey   := IniRead(StateFile, "settings", "hotkey", "^!n")
 
-; --- ПАЛИТРА ---
 global CLR_BG        := "101216"
 global CLR_CARD      := "1A1D23"
 global CLR_CARD_HOV  := "262A32"
@@ -146,10 +124,6 @@ if InStr(A_OSVersion, "WIN_11") {
     FONT_MAIN := "Segoe UI Variable Display"
 }
 
-; ============================================================
-;  ИНИЦИАЛИЗАЦИЯ
-;  initErr вместо e — чтобы не было superglobal-конфликта с Updater.ahk.
-; ============================================================
 try {
     EnsureCommonLib()
     EnsureBgImage()
@@ -176,9 +150,6 @@ try {
     ExitApp()
 }
 
-; ============================================================
-;  ХОТКЕИ
-; ============================================================
 ApplyHotkey() {
     global g_CurrentHotkey
     try Hotkey(g_CurrentHotkey, "Off")
@@ -269,9 +240,6 @@ ShowToast(title, text, type := "info") {
     SetTimer(() => tGui.Destroy(), -5000)
 }
 
-; ============================================================
-;  TESSERACT-OCR
-; ============================================================
 HasTesseract() {
     candidates := [
         A_ScriptDir "\Tesseract-OCR",
@@ -342,14 +310,9 @@ EnsureTesseract() {
     SetTimer(PollTessJob, 500)
 }
 
-; ============================================================
-;  CAPTCHA SOLVER (скачивание и обновление с GitHub Releases)
-; ============================================================
 EnsureCaptchaSolver() {
     global CAPTCHA_SOLVER_URL, CAPTCHA_SOLVER_PATH, CAPTCHA_VERSION, StateFile
 
-    ; Желаемая версия: пробуем [captcha] version, потом [CaptchaSolver] version,
-    ; иначе — встроенная константа CAPTCHA_VERSION.
     desired := CAPTCHA_VERSION
     if (desired = "")
         desired := "0.0.0"
@@ -363,39 +326,33 @@ EnsureCaptchaSolver() {
 
     localPath := FindCaptchaExe()
 
-    ; --- 1. Файла нет — качаем ---
     if (localPath = "") {
         LogMsg("CaptchaSolver.exe: не найден, запуск загрузки (желаемая v" desired ")")
         DownloadCaptchaSolver()
         return
     }
 
-    ; --- 2. Файл есть, версия неизвестна — пробуем получить ---
     localVer := GetLocalCaptchaVersion(localPath)
     if (localVer = "") {
         LogMsg("CaptchaSolver.exe: найден, но версия неизвестна — обновление отложено")
         return
     }
 
-    ; --- 3. Версии совпадают — ничего не делаем ---
     if (desired = "" || localVer = desired) {
         LogMsg("CaptchaSolver.exe: v" localVer " актуальна (желаемая v" desired ")")
         return
     }
 
-    ; --- 4. Версии разные — перекачиваем ---
     LogMsg("CaptchaSolver.exe: v" localVer " → v" desired " (перекачивание)")
     ShowToast("Обновление капчи", "Скачивание CaptchaSolver.exe v" desired "...", "info")
     DownloadCaptchaSolver()
 }
 
 GetLocalCaptchaVersion(exePath) {
-    ; version.txt лежит рядом с exe в solver_data\version.txt
     exeDir := ""
     SplitPath(exePath, , &exeDir)
     versionFile := exeDir "\solver_data\version.txt"
 
-    ; 1. Уже есть?
     if FileExist(versionFile) {
         try {
             v := Trim(FileRead(versionFile, "UTF-8"))
@@ -404,12 +361,9 @@ GetLocalCaptchaVersion(exePath) {
         }
     }
 
-    ; 2. Спросим у exe: CaptchaSolver.exe --version
-    ;    solver_gui.py на этот флаг пишет version.txt и печатает версию.
     try {
         RunWait('"' exePath '" --version', exeDir, "Hide")
     } catch {
-        ; не критично
     }
 
     if FileExist(versionFile) {
@@ -445,7 +399,6 @@ DownloadCaptchaSolver() {
     }
 
     if (FileExist(tmpPath) && FileGetSize(tmpPath) > 1048576) {
-        ; Удаляем старый exe, чтобы не остался кэш ОС / антивируса
         try {
             if FileExist(CAPTCHA_SOLVER_PATH)
                 FileDelete(CAPTCHA_SOLVER_PATH)
@@ -454,8 +407,6 @@ DownloadCaptchaSolver() {
             FileMove(tmpPath, CAPTCHA_SOLVER_PATH, true)
             LogMsg("CaptchaSolver.exe: установлен/обновлён успешно")
 
-            ; Прогреваем version.txt, чтобы при следующем запуске
-            ; версия уже была известна
             try RunWait('"' CAPTCHA_SOLVER_PATH '" --version', A_ScriptDir, "Hide")
 
             ShowToast("Готово", "CaptchaSolver.exe обновлён.", "success")
@@ -682,7 +633,7 @@ EnsureBgImage() {
 }
 
 ; ============================================================
-;  ИНТЕРФЕЙС И ЛОГИКА РАБОТ
+;  ИНТЕРФЕЙС (компактная версия 680px, без соцсетей)
 ; ============================================================
 BuildLauncher() {
     global WorksDir, MyGui, StatusText, HeaderStatus, g_WorkCtrls, LAUNCHER_VERSION, UpdBtn, g_LastWorksCount
@@ -701,13 +652,15 @@ BuildLauncher() {
     MyGui.MarginX := 0
     MyGui.MarginY := 0
 
+    ; Фоновая картинка остаётся 950x700, окно 680 — картинка обрезается справа.
+    ; Чтобы фон идеально подходил, обновите bg.png под ширину 680.
     if FileExist(A_ScriptDir "\bg.png") {
         MyGui.Add("Picture", "x0 y0 w950 h700", A_ScriptDir "\bg.png")
     } else if FileExist(A_ScriptDir "\bg.jpg") {
         MyGui.Add("Picture", "x0 y0 w950 h700", A_ScriptDir "\bg.jpg")
     }
 
-    MyGui.Add("Text", "x0 y0 w950 h3 Background" CLR_GOLD, "")
+    MyGui.Add("Text", "x0 y0 w680 h3 Background" CLR_GOLD, "")
 
     logoPath := A_ScriptDir "\logo.png"
     if (FileExist(logoPath)) {
@@ -719,34 +672,34 @@ BuildLauncher() {
 
     MyGui.Add("Text", "x80 y15 w110 h32 BackgroundTrans", "NOVA").SetFont("s24 Bold Italic c" CLR_GOLD, "Arial Black")
     MyGui.Add("Text", "x190 y20 w60 h24 BackgroundTrans", "RP").SetFont("s16 Bold c" CLR_TEXT, FONT_MAIN)
-    MyGui.Add("Text", "x83 y48 w400 h16 BackgroundTrans", "ПАНЕЛЬ УПРАВЛЕНИЯ РАБОТАМИ").SetFont("s8 Bold c" CLR_GOLD_DIM, FONT_MAIN)
+    MyGui.Add("Text", "x83 y48 w260 h16 BackgroundTrans", "ПАНЕЛЬ УПРАВЛЕНИЯ РАБОТАМИ").SetFont("s8 Bold c" CLR_GOLD_DIM, FONT_MAIN)
 
-    HeaderStatus := MyGui.Add("Text", "x530 y26 w180 h18 +0x100 BackgroundTrans", "●  ПРОВЕРКА...")
+    HeaderStatus := MyGui.Add("Text", "x355 y26 w150 h18 +0x100 BackgroundTrans", "●  ПРОВЕРКА...")
     HeaderStatus.SetFont("s8 Bold c" CLR_GREEN, FONT_MAIN)
     HeaderStatus.OnEvent("Click", (*) => ShowMissingFilesDialog())
 
-    UpdBtn := MyGui.Add("Text", Format("x780 y22 w60 h22 +0x200 Center Background{} c{}", CLR_CARD, CLR_GOLD_DIM), "🔄 Обн.")
+    UpdBtn := MyGui.Add("Text", Format("x515 y22 w55 h22 +0x200 Center Background{} c{}", CLR_CARD, CLR_GOLD_DIM), "🔄 Обн.")
     UpdBtn.SetFont("s8 Bold", FONT_MAIN)
     UpdBtn.OnEvent("Click", (*) => CheckAllUpdates(false))
 
-    setBtn := MyGui.Add("Text", Format("x850 y22 w30 h22 +0x200 Center Background{} c{}", CLR_CARD, CLR_GOLD_DIM), "⚙️")
+    setBtn := MyGui.Add("Text", Format("x580 y22 w30 h22 +0x200 Center Background{} c{}", CLR_CARD, CLR_GOLD_DIM), "⚙️")
     setBtn.SetFont("s10", FONT_MAIN)
     setBtn.OnEvent("Click", (*) => ShowSettingsGui())
 
-    MyGui.Add("Text", Format("x890 y22 w50 h22 +0x200 Center Background{}", CLR_CARD), "v" LAUNCHER_VERSION).SetFont("s9 Bold c" CLR_GOLD_DIM, FONT_MAIN)
+    MyGui.Add("Text", Format("x620 y22 w45 h22 +0x200 Center Background{}", CLR_CARD), "v" LAUNCHER_VERSION).SetFont("s9 Bold c" CLR_GOLD_DIM, FONT_MAIN)
 
-    MyGui.Add("Text", "x0 y75 w950 h1 Background" CLR_GOLD, "")
+    MyGui.Add("Text", "x0 y75 w680 h1 Background" CLR_GOLD, "")
 
     works := ScanWorks(WorksDir)
     y := 95
 
     if (works.Length = 0) {
-        MyGui.Add("Text", Format("x30 y{} w560 h22 BackgroundTrans", y), "Нет работ").SetFont("s11 Bold c" CLR_TEXT, FONT_MAIN)
-        MyGui.Add("Text", Format("x30 y{} w560 h22 BackgroundTrans", y + 30), WorksDir).SetFont("s9 c" CLR_TEXT_DIM, FONT_MAIN)
+        MyGui.Add("Text", Format("x30 y{} w620 h22 BackgroundTrans", y), "Нет работ").SetFont("s11 Bold c" CLR_TEXT, FONT_MAIN)
+        MyGui.Add("Text", Format("x30 y{} w620 h22 BackgroundTrans", y + 30), WorksDir).SetFont("s9 c" CLR_TEXT_DIM, FONT_MAIN)
         y += 80
     } else {
         for work in works {
-            card := MyGui.Add("Text", Format("x25 y{} w570 h68 +0x100 Background{}", y, CLR_CARD), "")
+            card := MyGui.Add("Text", Format("x25 y{} w630 h68 +0x100 Background{}", y, CLR_CARD), "")
             card.OnEvent("Click", LaunchWork.Bind(work))
             card.OnEvent("ContextMenu", ShowWorkMenu.Bind(work))
 
@@ -755,13 +708,13 @@ BuildLauncher() {
             iconBox.OnEvent("Click", LaunchWork.Bind(work))
             iconBox.OnEvent("ContextMenu", ShowWorkMenu.Bind(work))
 
-            nameTxt := MyGui.Add("Text", Format("x95 y{} w300 h22 +0x100 Background{}", y + 10, CLR_CARD), work.name)
+            nameTxt := MyGui.Add("Text", Format("x95 y{} w340 h22 +0x100 Background{}", y + 10, CLR_CARD), work.name)
             nameTxt.SetFont("s11 Bold c" CLR_TEXT, FONT_MAIN)
             nameTxt.OnEvent("Click", LaunchWork.Bind(work))
             nameTxt.OnEvent("ContextMenu", ShowWorkMenu.Bind(work))
 
             if (work.version != "") {
-                vTxt := MyGui.Add("Text", Format("x400 y{} w80 h22 +0x100 Background{} c{}", y + 10, CLR_CARD, CLR_GOLD), "v" work.version)
+                vTxt := MyGui.Add("Text", Format("x445 y{} w70 h22 +0x100 Background{} c{}", y + 10, CLR_CARD, CLR_GOLD), "v" work.version)
                 vTxt.SetFont("s9 Bold", FONT_MAIN)
                 vTxt.OnEvent("Click", LaunchWork.Bind(work))
             }
@@ -773,15 +726,15 @@ BuildLauncher() {
                 descText .= " · 🕒 " ((ago < 60) ? ago " мин" : Floor(ago/60) " ч")
             }
 
-            descTxt := MyGui.Add("Text", Format("x95 y{} w440 h18 +0x100 Background{}", y + 38, CLR_CARD), descText)
+            descTxt := MyGui.Add("Text", Format("x95 y{} w520 h18 +0x100 Background{}", y + 38, CLR_CARD), descText)
             descTxt.SetFont("s9 c" CLR_TEXT_DIM, FONT_MAIN)
             descTxt.OnEvent("Click", LaunchWork.Bind(work))
 
-            dotTxt := MyGui.Add("Text", Format("x558 y{} w24 h24 +0x200 +0x100 Center Background{}", y + 22, CLR_CARD), "●")
+            dotTxt := MyGui.Add("Text", Format("x620 y{} w24 h24 +0x200 +0x100 Center Background{}", y + 22, CLR_CARD), "●")
             dotTxt.SetFont("s14 c" CLR_TEXT_DIM, FONT_MAIN)
 
             if (work.HasProp("hasUpdate") && work.hasUpdate) {
-                uBtn := MyGui.Add("Text", Format("x490 y{} w60 h24 +0x200 +0x100 Center Background{} c{}", y + 22, CLR_GREEN, CLR_BG), "⬇️")
+                uBtn := MyGui.Add("Text", Format("x525 y{} w55 h24 +0x200 +0x100 Center Background{} c{}", y + 22, CLR_GREEN, CLR_BG), "⬇️")
                 uBtn.SetFont("s8 Bold", FONT_MAIN)
                 uBtn.OnEvent("Click", (*) => CheckAllUpdates(false))
             }
@@ -792,49 +745,30 @@ BuildLauncher() {
     }
 
     y += 8
-    folderBtn := MyGui.Add("Text", Format("x25 y{} w155 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "📂   Папка")
+    folderBtn := MyGui.Add("Text", Format("x25 y{} w203 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "📂   Папка")
     folderBtn.SetFont("s10 Bold c" CLR_GOLD, FONT_MAIN)
     folderBtn.OnEvent("Click", OpenWorksFolder)
 
-    refreshBtn := MyGui.Add("Text", Format("x190 y{} w155 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "🔄   Обновить")
+    refreshBtn := MyGui.Add("Text", Format("x238 y{} w203 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "🔄   Обновить")
     refreshBtn.SetFont("s10 Bold c" CLR_GOLD, FONT_MAIN)
     refreshBtn.OnEvent("Click", RebuildLauncher)
 
-    capBtn := MyGui.Add("Text", Format("x355 y{} w155 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "🛡   Капча")
+    capBtn := MyGui.Add("Text", Format("x451 y{} w203 h36 +0x200 +0x100 Center Background{}", y, CLR_CARD), "🛡   Капча")
     capBtn.SetFont("s10 Bold c" CLR_GOLD, FONT_MAIN)
     capBtn.OnEvent("Click", (*) => OpenCaptchaSolver())
 
-    socY := 95
-    MyGui.Add("Text", "x630 y" socY " w250 h22 BackgroundTrans", "НАШИ СЕТИ").SetFont("s9 Bold c" CLR_GOLD_DIM, FONT_MAIN)
-    socY += 30
-
-    socDefs := [
-        {key: "Discord",  name: "Discord",  color: "5865F2", def: "https://discord.gg"},
-        {key: "Telegram", name: "Telegram", color: "26A5E4", def: "https://t.me"},
-        {key: "YouTube",  name: "YouTube",  color: "FF0000", def: "https://youtube.com"}
-    ]
-    for soc in socDefs {
-        url := IniRead(StateFile, "socials", soc.key, "")
-        if (url = "")
-            url := soc.def
-        sBtn := MyGui.Add("Text", Format("x630 y{} w250 h36 +0x200 +0x100 Center Background{} c{}", socY, soc.color, CLR_TEXT), soc.name)
-        sBtn.SetFont("s10 Bold", FONT_MAIN)
-        sBtn.OnEvent("Click", OpenUrl.Bind(url))
-        socY += 45
-    }
-
-    StatusText := MyGui.Add("Text", Format("x30 y{} w400 h20 Background{} c{}", y + 48, CLR_BG, CLR_TEXT), "Готов · Найдено работ: " works.Length)
+    StatusText := MyGui.Add("Text", Format("x30 y{} w620 h20 Background{} c{}", y + 48, CLR_BG, CLR_TEXT), "Готов · Найдено работ: " works.Length)
     StatusText.SetFont("s9 c" CLR_TEXT_DIM, FONT_MAIN)
 
-    pathTxt := MyGui.Add("Text", Format("x30 y{} w400 h16 Background{} c{}", y + 74, CLR_BG, CLR_TEXT), "📁  " WorksDir)
+    pathTxt := MyGui.Add("Text", Format("x30 y{} w620 h16 Background{} c{}", y + 74, CLR_BG, CLR_TEXT), "📁  " WorksDir)
     pathTxt.SetFont("s8 c" CLR_TEXT_DIM, FONT_MAIN)
 
-    MyGui.Add("Text", Format("x0 y{} w950 h2 Background{}", y + 100, CLR_GOLD), "")
+    MyGui.Add("Text", Format("x0 y{} w680 h2 Background{}", y + 100, CLR_GOLD), "")
     footerY := y + 102
     footerH := 36
-    MyGui.Add("Text", Format("x0 y{} w950 h{} Background{}", footerY, footerH, CLR_CARD), "")
-    MyGui.Add("Text", Format("x0 y{} w950 h{} Center Background{} c{}", footerY, footerH, CLR_CARD, CLR_GOLD), "✦   Автор: GRESHNIK32   ✦").SetFont("s9 Bold", "Segoe UI")
-    MyGui.Add("Text", Format("x0 y{} w950 h1 Background{}", footerY + footerH, CLR_GOLD), "")
+    MyGui.Add("Text", Format("x0 y{} w680 h{} Background{}", footerY, footerH, CLR_CARD), "")
+    MyGui.Add("Text", Format("x0 y{} w680 h{} Center Background{} c{}", footerY, footerH, CLR_CARD, CLR_GOLD), "✦   Автор: GRESHNIK32   ✦").SetFont("s9 Bold", "Segoe UI")
+    MyGui.Add("Text", Format("x0 y{} w680 h1 Background{}", footerY + footerH, CLR_GOLD), "")
 
     MyGui.OnEvent("Close", (*) => OnCloseBtn())
     MyGui.OnEvent("Escape", (*) => OnEscapeKey())
@@ -843,7 +777,7 @@ BuildLauncher() {
     sy := IniRead(StateFile, "win", "y", "")
     posOpt := (sx != "" && sy != "") ? "x" sx " y" sy : "Center"
 
-    MyGui.Show(Format("w950 h{} {}", footerY + footerH + 1, posOpt))
+    MyGui.Show(Format("w680 h{} {}", footerY + footerH + 1, posOpt))
     SetAcrylic(MyGui.Hwnd)
     try DllCall("Shell32\DragAcceptFiles", "Ptr", MyGui.Hwnd, "Int", 1)
     UpdateRunningDots()
@@ -1008,9 +942,6 @@ SaveHotkey(newHk) {
     ShowToast("Успех", "Хоткей изменен на: " newHk, "success")
 }
 
-; ============================================================
-;  ЗАЩИТА ОТ ВЫЛЕТА ПРИ РАЗРУШЕНИИ ОКНА
-; ============================================================
 OnMessage(0x0020, WM_SETCURSOR)
 WM_SETCURSOR(wParam, lParam, msg, hwnd) {
     global g_WorkCtrls, HeaderStatus
