@@ -53,8 +53,8 @@ if !FileExist(UpdaterPath) {
 ; --- ПОДКЛЮЧЕНИЕ МОДУЛЯ ОБНОВЛЕНИЙ ---
 #Include *i Updater.ahk
 
-global LAUNCHER_VERSION := "3.1"
-global CAPTCHA_VERSION  := "1.3.3"
+global LAUNCHER_VERSION := "3.0"
+global CAPTCHA_VERSION  := "1.3.4"
 global LAUNCHER_UPDATE_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt"
 global CAPTCHA_WINDOW_TITLE := "Решатель капчи"
 
