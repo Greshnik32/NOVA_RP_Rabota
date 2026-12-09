@@ -145,7 +145,7 @@
 NOVA_RP_Rabota/
 ├── Launcher.ahk            # главный лаунчер
 ├── Updater.ahk             # модуль обновлений
-├── updates.txt             # актуальные версии
+├── updates.txt             # актуальные версии (INI)
 ├── Common.ahk              # источник для works/lib/Common.ahk
 ├── bg.png                  # фон лаунчера
 ├── logo.png                # логотип
@@ -155,7 +155,9 @@ NOVA_RP_Rabota/
 └── works/
     ├── lib/
     │   └── Common.ahk
-    └── *.ahk               # работы
+    ├── Карьер.ahk
+    ├── Нефтескважина.ahk
+    └── Рыбалка.ahk
 ```
 
 Бинарники (`CaptchaSolver.exe`, `Tesseract-OCR`), а также `AutoHotkey32.exe`, `AutoHotkey64.exe` и `Запуск.bat` в репозиторий **не входят** — они лежат в релизах.
@@ -166,7 +168,7 @@ NOVA_RP_Rabota/
 
 Лаунчер проверяет обновления при старте и раз в 5 минут.
 
-- **`Updater.ahk`** — обновляет `Launcher.ahk` по `updates.txt`.
+- **`Updater.ahk`** — обновляет `Launcher.ahk` и работы по `updates.txt`.
 - **`Common.ahk`** — общая библиотека (кешируется в `works\lib\`).
 - **`Tesseract-OCR`** — скачивается с GitHub Releases, если отсутствует.
 - **`CaptchaSolver.exe`** — скачивается с GitHub Releases; проверяет версию и перекачивает при обновлении.
