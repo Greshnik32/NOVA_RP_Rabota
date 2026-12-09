@@ -17,7 +17,7 @@ ProcessSetPriority("AboveNormal")
 ; @name: Рыбалка
 ; @window: 🎣 Рыбалка
 ; @desc: E старт/стоп · бот зажимает E/У 6 сек · F10 скрыть · F2 выход
-; @version: 3.1
+; @version: 3.8
 ; @update_url: https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt
 
 if !A_IsAdmin {
