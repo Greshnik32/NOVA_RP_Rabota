@@ -2,7 +2,6 @@
 
 #Warn VarUnset, Off
 
-; --- ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ДЛЯ СВЯЗИ С LAUNCHER.AHK ---
 global LAUNCHER_VERSION, CAPTCHA_VERSION, LAUNCHER_UPDATE_URL
 global g_WorkCtrls, g_UpdateCenterOpen, g_SpinnerActive, UpdBtn, MyGui
 global WorksDir, BackupDir, LauncherBackupDir, StateFile, LogFile
@@ -12,9 +11,6 @@ global UPDATER_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/
 
 ; ============================================================
 ;  CACHE-BUSTING
-;  raw.githubusercontent.com кэширует файлы на 5 минут через CDN.
-;  Добавляем уникальный query-параметр, чтобы CDN не отдавал
-;  старую копию файла после правок на GitHub.
 ; ============================================================
 BustCache(url) {
     if (url = "")
@@ -80,8 +76,9 @@ CheckAllUpdates(silent := false) {
         lSect := FindSection(lSections, true, "Launcher", "Лаунчер", "NOVA RP Лаунчер")
         if (IsObject(lSect)) {
             LogMsg("CheckAllUpdates: Launcher в updates.txt = '" lSect.version "', текущая = '" LAUNCHER_VERSION "'")
-            if (lSect.version != "" && lSect.url != "" && CompareVersions(LAUNCHER_VERSION, lSect.version) < 0) {
-                LogMsg("CheckAllUpdates: доступно обновление лаунчера v" lSect.version)
+            ; != вместо < 0 — разрешаем и обновление, и откат
+            if (lSect.version != "" && lSect.url != "" && LAUNCHER_VERSION != lSect.version) {
+                LogMsg("CheckAllUpdates: доступно изменение лаунчера: v" LAUNCHER_VERSION " → v" lSect.version)
                 launcherUpd := {type: "launcher", name: "NOVA RP Лаунчер", old: LAUNCHER_VERSION, new: lSect.version, url: lSect.url, bgurl: lSect.bgurl, log: lSect.log}
             }
         } else {
@@ -96,8 +93,8 @@ CheckAllUpdates(silent := false) {
                 realCapVer := CAPTCHA_VERSION
             }
             LogMsg("CheckAllUpdates: Captcha в updates.txt = '" cSect.version "', текущая = '" realCapVer "'")
-            if (cSect.version != "" && cSect.url != "" && CompareVersions(realCapVer, cSect.version) < 0) {
-                LogMsg("CheckAllUpdates: доступно обновление капчи v" cSect.version)
+            if (cSect.version != "" && cSect.url != "" && realCapVer != cSect.version) {
+                LogMsg("CheckAllUpdates: доступно изменение капчи: v" realCapVer " → v" cSect.version)
                 captchaUpd := {type: "captcha", name: "🛡️ Решатель капчи", old: realCapVer, new: cSect.version, url: cSect.url, log: cSect.log}
             }
         }
@@ -116,8 +113,8 @@ CheckAllUpdates(silent := false) {
                 continue
             }
             LogMsg("CheckAllUpdates: работа '" work.name "' в updates.txt = '" wSect.version "', текущая = '" work.version "'")
-            if (wSect.version != "" && wSect.url != "" && CompareVersions(work.version, wSect.version) < 0) {
-                LogMsg("CheckAllUpdates: доступно обновление работы '" work.name "' v" wSect.version)
+            if (wSect.version != "" && wSect.url != "" && work.version != wSect.version) {
+                LogMsg("CheckAllUpdates: доступно изменение работы '" work.name "': v" work.version " → v" wSect.version)
                 updates.Push({type: "work", name: work.name, old: work.version, new: wSect.version, url: wSect.url, log: wSect.log, path: work.path, icon: work.icon})
                 if (!(work.HasProp("hasUpdate") && work.hasUpdate)) {
                     work.hasUpdate := true
@@ -229,14 +226,23 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
     cardH := 120
     cardGap := 10
 
+    ; Вспомогательная функция для подписи кнопки
+    BtnLabelFor(oldVer, newVer) {
+        cmp := CompareVersions(oldVer, newVer)
+        return (cmp < 0) ? "Обновить" : "Откатить"
+    }
+
     if (IsObject(launcherUpd)) {
         uGui.Add("Text", Format("x15 y{} w520 h{} Background{}", y, cardH, CLR_CARD), "")
         uGui.Add("Text", Format("x30 y{} w480 h22 Background{} c{}", y+10, CLR_CARD, CLR_TEXT), launcherUpd.name).SetFont("s10 Bold")
-        uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "v" launcherUpd.old "  →  v" launcherUpd.new)
+        cmpL := CompareVersions(launcherUpd.old, launcherUpd.new)
+        arrow := (cmpL < 0) ? "  →  " : "  ⤺  "
+        uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "v" launcherUpd.old arrow "v" launcherUpd.new)
         if (launcherUpd.log != "") {
             uGui.Add("Text", Format("x30 y{} w480 h60 Background{} c{} +Wrap", y+57, CLR_CARD, CLR_TEXT_DIM), "📝 " launcherUpd.log).SetFont("s9")
         }
-        btn := uGui.Add("Text", Format("x455 y{} w70 h24 +0x200 +0x100 Center Background{} c{}", y+10, CLR_BG, CLR_GOLD), "Обновить")
+        lbl := BtnLabelFor(launcherUpd.old, launcherUpd.new)
+        btn := uGui.Add("Text", Format("x455 y{} w70 h24 +0x200 +0x100 Center Background{} c{}", y+10, CLR_BG, CLR_GOLD), lbl)
         btn.OnEvent("Click", (*) => UpdateLauncher(launcherUpd.url, A_ScriptFullPath, uGui, launcherUpd.bgurl))
         y += cardH + cardGap
     }
@@ -244,11 +250,14 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
     if (IsObject(captchaUpd)) {
         uGui.Add("Text", Format("x15 y{} w520 h{} Background{}", y, cardH, CLR_CARD), "")
         uGui.Add("Text", Format("x30 y{} w480 h22 Background{} c{}", y+10, CLR_CARD, CLR_TEXT), captchaUpd.name).SetFont("s10 Bold")
-        uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "v" captchaUpd.old "  →  v" captchaUpd.new)
+        cmpC := CompareVersions(captchaUpd.old, captchaUpd.new)
+        arrowC := (cmpC < 0) ? "  →  " : "  ⤺  "
+        uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "v" captchaUpd.old arrowC "v" captchaUpd.new)
         if (captchaUpd.log != "") {
             uGui.Add("Text", Format("x30 y{} w480 h60 Background{} c{} +Wrap", y+57, CLR_CARD, CLR_TEXT_DIM), "📝 " captchaUpd.log).SetFont("s9")
         }
-        btn := uGui.Add("Text", Format("x455 y{} w70 h24 +0x200 +0x100 Center Background{} c{}", y+10, CLR_BG, CLR_GOLD), "Обновить")
+        lblC := BtnLabelFor(captchaUpd.old, captchaUpd.new)
+        btn := uGui.Add("Text", Format("x455 y{} w70 h24 +0x200 +0x100 Center Background{} c{}", y+10, CLR_BG, CLR_GOLD), lblC)
         btn.OnEvent("Click", (*) => UpdateCaptchaSolver(captchaUpd.url, captchaUpd.new, uGui))
         y += cardH + cardGap
     }
@@ -257,11 +266,17 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
         uGui.Add("Text", Format("x15 y{} w520 h{} Background{}", y, cardH, CLR_CARD), "")
         uGui.Add("Text", Format("x30 y{} w480 h22 Background{} c{}", y+10, CLR_CARD, CLR_TEXT), u.icon " " u.name).SetFont("s10 Bold")
         isInstall := (u.HasProp("type") && u.type = "install")
-        uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), isInstall ? "🆕 Новая работа  ·  v" u.new : "v" u.old "  →  v" u.new)
+        if (isInstall) {
+            uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "🆕 Новая работа  ·  v" u.new)
+        } else {
+            cmpU := CompareVersions(u.old, u.new)
+            arrowU := (cmpU < 0) ? "  →  " : "  ⤺  "
+            uGui.Add("Text", Format("x30 y{} w480 h18 Background{} c{}", y+35, CLR_CARD, CLR_GREEN), "v" u.old arrowU "v" u.new)
+        }
         if (u.log != "") {
             uGui.Add("Text", Format("x30 y{} w480 h60 Background{} c{} +Wrap", y+57, CLR_CARD, CLR_TEXT_DIM), "📝 " u.log).SetFont("s9")
         }
-        btnLabel := isInstall ? "Установить" : "Обновить"
+        btnLabel := isInstall ? "Установить" : BtnLabelFor(u.old, u.new)
         btn := uGui.Add("Text", Format("x455 y{} w70 h24 +0x200 +0x100 Center Background{} c{}", y+10, CLR_BG, CLR_GOLD), btnLabel)
         btn.OnEvent("Click", UpdateWork.Bind(u, uGui))
         y += cardH + cardGap
@@ -269,7 +284,7 @@ ShowUpdatesCenter(launcherUpd, captchaUpd, updates) {
 
     y += 10
     if (updates.Length > 0 || IsObject(launcherUpd) || IsObject(captchaUpd)) {
-        btnAll := uGui.Add("Text", Format("x15 y{} w250 h40 +0x200 +0x100 Center Background{} c{}", y, CLR_GOLD, CLR_BG), "Установить / обновить всё")
+        btnAll := uGui.Add("Text", Format("x15 y{} w250 h40 +0x200 +0x100 Center Background{} c{}", y, CLR_GOLD, CLR_BG), "Применить всё")
         btnAll.SetFont("s10 Bold")
         btnAll.OnEvent("Click", UpdateAllWorks.Bind(launcherUpd, captchaUpd, updates, uGui))
     }
