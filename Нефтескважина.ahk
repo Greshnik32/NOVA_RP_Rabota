@@ -17,7 +17,7 @@ ProcessSetPriority("AboveNormal")
 ; @name:Нефтескважина
 ; @window: 🛢️ Нефтескважина
 ; @desc: 4 точки · F4 след. · F5–F8 точки · F9 старт · F10 скрыть
-; @version: 3.0
+; @version: 3.1
 ; @update_url: https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt
 
 SendMode("Event")
@@ -32,6 +32,7 @@ global g_BarrelCount    := 0
 global g_TotalBarrels   := 0
 global g_BotGeneration  := 0
 global g_BotTimer       := 0
+global g_StartTime      := 0 ; Добавлено для таймера
 
 global HKConfigGui         := ""
 global HKConfigTexts       := Map()
@@ -46,11 +47,12 @@ global FuelPrices := Map(
     "Керосин", {min: 50, avg: 121, max: 200}
 )
 
+; Изменено время зажатия по умолчанию с 100 (0.1 сек) на 6000 (6 сек)
 global Points := [
-    {x: 0, y: 0, hold: 100, delay: 500, captured: false},
-    {x: 0, y: 0, hold: 100, delay: 500, captured: false},
-    {x: 0, y: 0, hold: 100, delay: 500, captured: false},
-    {x: 0, y: 0, hold: 100, delay: 500, captured: false}
+    {x: 0, y: 0, hold: 6000, delay: 500, captured: false},
+    {x: 0, y: 0, hold: 6000, delay: 500, captured: false},
+    {x: 0, y: 0, hold: 6000, delay: 500, captured: false},
+    {x: 0, y: 0, hold: 6000, delay: 500, captured: false}
 ]
 global XEdits := [], YEdits := [], HoldEdits := [], DelayEdits := []
 
@@ -128,7 +130,7 @@ ReadGuiValues() {
             y := 0
         Points[i].x := x
         Points[i].y := y
-        holdSec  := SafeFloat(HoldEdits[i].Value,  0.1)
+        holdSec  := SafeFloat(HoldEdits[i].Value,  6.0) ; Фоллбэк на 6 сек
         delaySec := SafeFloat(DelayEdits[i].Value, 0.5)
         Points[i].hold  := Max(Round(holdSec  * 1000), 10)
         Points[i].delay := Max(Round(delaySec * 1000), 1)
@@ -137,6 +139,7 @@ ReadGuiValues() {
 
 UpdateStatsUI() {
     global g_BarrelCount, g_TotalBarrels, StatsText, TotalStatsText, ProfitText, LevelDDL, FuelDDL, BonusCB, FuelPrices
+    global StatsTimeText, g_StartTime, running
     if !IsObject(StatsText)
         return
 
@@ -159,6 +162,22 @@ UpdateStatsUI() {
     totMax := g_BarrelCount * pMax
 
     ProfitText.Value := Format("${} - ${} (ср. ${})", totMin, totMax, totAvg)
+
+    ; === Логика времени работы ===
+    if IsObject(StatsTimeText) {
+        if (running && g_StartTime > 0) {
+            secs := Floor((A_TickCount - g_StartTime) / 1000)
+            h := Floor(secs / 3600)
+            m := Floor(Mod(secs, 3600) / 60)
+            s := Mod(secs, 60)
+            if (h > 0)
+                StatsTimeText.Value := Format("{}:{:02d}:{:02d}", h, m, s)
+            else
+                StatsTimeText.Value := Format("{:02d}:{:02d}", m, s)
+        } else {
+            StatsTimeText.Value := "00:00"
+        }
+    }
 }
 
 ResetBarrels(*) {
@@ -340,7 +359,7 @@ RefreshMainHotkeyLabels() {
 BuildGui() {
     global XEdits, YEdits, HoldEdits, DelayEdits, StatusText, MyGui, StartBtn, Points, Hotkeys
     global CLR_BG, CLR_CARD, CLR_GOLD, CLR_TEXT, CLR_TEXT_DIM, CLR_GREEN, CLR_RED
-    global LevelDDL, FuelDDL, BonusCB, StatsText, TotalStatsText, ProfitText
+    global LevelDDL, FuelDDL, BonusCB, StatsText, TotalStatsText, ProfitText, StatsTimeText
     global HelpHotkeys1, HelpHotkeys2
 
     MyGui := Gui("+AlwaysOnTop -Resize -MaximizeBox", "🛢️ Нефтескважина")
@@ -421,7 +440,7 @@ BuildGui() {
     FuelDDL.OnEvent("Change", (*) => UpdateStatsUI())
     BonusCB.OnEvent("Click", (*) => UpdateStatsUI())
 
-    MyGui.Add("Text", Format("x15 y355 w550 h110 Background{}", CLR_CARD), "")
+    MyGui.Add("Text", Format("x15 y355 w550 h135 Background{}", CLR_CARD), "") ; Увеличена высота карточки для таймера
 
     MyGui.Add("Text", Format("x30 y370 w140 Background{} c{}", CLR_CARD, CLR_TEXT_DIM), "Собрано за сессию:")
     StatsText := MyGui.Add("Text", Format("x170 y370 w150 Background{} c{}", CLR_CARD, CLR_GOLD), "0 шт.")
@@ -441,7 +460,11 @@ BuildGui() {
     ProfitText := MyGui.Add("Text", Format("x170 y430 w350 Background{} c{}", CLR_CARD, CLR_GREEN), "$0 - $0 (ср. $0)")
     ProfitText.SetFont("s11 Bold")
 
-    yBtn := 490
+    MyGui.Add("Text", Format("x30 y460 w140 Background{} c{}", CLR_CARD, CLR_TEXT_DIM), "Время в работе:")
+    StatsTimeText := MyGui.Add("Text", Format("x170 y460 w150 Background{} c{}", CLR_CARD, CLR_GREEN), "00:00")
+    StatsTimeText.SetFont("s11 Bold")
+
+    yBtn := 505 ; Сдвинуто вниз из-за увеличения карточки
 
     StartBtn := MyGui.Add("Text", Format("x15 y{} w170 h38 +0x200 +0x100 Center Background{} c{}", yBtn, CLR_CARD, CLR_GOLD), Format("▶ Старт ({})", Hotkeys["toggle"]))
     StartBtn.SetFont("s11 Bold", "Segoe UI")
@@ -657,7 +680,7 @@ ToggleRunSafe(*) {
 ToggleRun(*) {
     global running, currentIndex, clickCount, StartBtn, Points, MyGui, Hotkeys
     global CLR_CARD, CLR_GREEN, CLR_GOLD, CLR_TEXT_DIM, CLR_RED
-    global g_BotGeneration, g_BotTimer
+    global g_BotGeneration, g_BotTimer, g_StartTime
 
     if (running) {
         running := false
@@ -666,6 +689,8 @@ ToggleRun(*) {
             SetTimer(g_BotTimer, 0)
             g_BotTimer := 0
         }
+        SetTimer(UpdateStatsUI, 0) ; Останавливаем таймер обновления времени
+        UpdateStatsUI()
         StartBtn.Text := Format("▶ Старт ({})", Hotkeys["toggle"])
         StartBtn.Opt(Format("Background{} c{}", CLR_CARD, CLR_GOLD))
         SetStatus(Format("Остановлено. Всего кликов: {}", clickCount), CLR_TEXT_DIM)
@@ -697,11 +722,14 @@ ToggleRun(*) {
 
     currentIndex  := 1
     clickCount    := 0
+    g_StartTime   := A_TickCount ; Засекаем время старта
 
     running       := true
     StartBtn.Text := Format("■ Стоп ({})", Hotkeys["toggle"])
     StartBtn.Opt(Format("Background1A3A1A c{}", CLR_GREEN))
     SetStatus("Работает...", CLR_GREEN)
+    UpdateStatsUI()
+    SetTimer(UpdateStatsUI, 500) ; Запускаем таймер обновления времени
     try SoundBeep(800, 100)
 
     gen := ++g_BotGeneration
