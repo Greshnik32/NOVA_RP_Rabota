@@ -9,13 +9,16 @@ Url=https://github.com/Greshnik32/N_RP_Rabota/releases/download/Tesseract-Captch
 Changelog=Добавил поддержку "рваных" слов в словарь.
 
 [Карьер]
-Version=3.0
+Version=3.1
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Карьер.ahk
+Changelog=Время зажатия по умолчанию — 5 секунд, пауза после удара — 7 секунд.
 
 [Нефтескважина]
-Version=3.0
+Version=3.1
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Нефтескважина.ahk
+Changelog=Добавил поддержку "рваных" слов в словарь
 
 [Рыбалка]
-Version=3.0
+Version=3.1
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Рыбалка.ahk
+Changelog=Время зажатия для всех 4-х точек по умолчанию теперь 6 секунд.
