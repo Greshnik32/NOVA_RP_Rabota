@@ -40,8 +40,8 @@ if !FileExist(UpdaterPath) {
 
 #Include *i Updater.ahk
 
-global LAUNCHER_VERSION := "3.2"
-global CAPTCHA_VERSION  := "1.3.5"
+global LAUNCHER_VERSION := "3.3"
+global CAPTCHA_VERSION  := "1.3.6"
 global LAUNCHER_UPDATE_URL := "https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt"
 global CAPTCHA_WINDOW_TITLE := "Решатель капчи"
 
