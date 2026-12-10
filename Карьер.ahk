@@ -17,7 +17,7 @@ ProcessSetPriority("AboveNormal")
 ; @name: Карьер
 ; @window: ⛏️ Карьер
 ; @desc: E старт/стоп · бот жмёт E/У · F10 скрыть · F2 выход
-; @version: 3.0
+; @version: 3.1
 ; @update_url: https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/updates.txt
 
 if !A_IsAdmin {
@@ -41,7 +41,7 @@ global g_SessionCycles := 0
 global g_StartTime     := 0
 global g_HoldTime      := 5.0
 global g_PreDelay      := 0.0
-global g_HitTime       := 4.0
+global g_HitTime       := 7.0 ; Изменено на 7 секунд по умолчанию
 global E_SCAN          := "sc012"
 global g_Holding       := false
 global g_BotGeneration := 0
@@ -128,7 +128,7 @@ ReadGuiValues() {
     if IsObject(EditPre)
         g_PreDelay := Max(SafeFloat(EditPre.Value, 0), 0)
     if IsObject(EditHit)
-        g_HitTime := Max(SafeFloat(EditHit.Value, 4), 0)
+        g_HitTime := Max(SafeFloat(EditHit.Value, 7), 0) ; Фоллбэк на 7
 }
 
 UpdateStatsUI() {
@@ -138,7 +138,15 @@ UpdateStatsUI() {
     StatsCyclesText.Value := g_SessionCycles
     if (running && g_StartTime > 0) {
         secs := Floor((A_TickCount - g_StartTime) / 1000)
-        StatsTimeText.Value := Format("{:02d}:{:02d}", Floor(secs / 60), Mod(secs, 60))
+        
+        h := Floor(secs / 3600)
+        m := Floor(Mod(secs, 3600) / 60)
+        s := Mod(secs, 60)
+        if (h > 0)
+            StatsTimeText.Value := Format("{}:{:02d}:{:02d}", h, m, s)
+        else
+            StatsTimeText.Value := Format("{:02d}:{:02d}", m, s)
+            
     } else {
         StatsTimeText.Value := "00:00"
     }
