@@ -1,5 +1,5 @@
 [Launcher]
-Version=3.3
+Version=3.4
 Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Launcher.ahk
 Changelog=Исправлена ошибка при загрузке Tesseract-OCR. Обновилась версия Капчи
 
