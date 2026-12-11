@@ -4,7 +4,7 @@ Url=https://raw.githubusercontent.com/Greshnik32/N_RP_Rabota/refs/heads/Full/Lau
 Changelog=Исправлена ошибка при загрузке Tesseract-OCR. Обновилась версия Капчи
 
 [CaptchaSolver]
-Version=1.3.6
+Version=1.3.7
 Url=https://github.com/Greshnik32/N_RP_Rabota/releases/download/Tesseract-CaptchaSolver/CaptchaSolver.exe
 Changelog=Добавил поддержку "рваных" слов в словарь.
 
